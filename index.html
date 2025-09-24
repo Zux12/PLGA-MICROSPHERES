@@ -89,14 +89,14 @@
             <h2 class="text-lg font-semibold">Batch Release Profiles</h2>
             <div class="text-xs text-slate-400">Analyzers: UV–Vis / HPLC</div>
           </div>
-          <canvas id="chart-release" height="120"></canvas>
+          <canvas id="chart-release" height="90"></canvas>
         </div>
         <div class="card glass rounded-2xl p-6">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold">Porosity vs Strength</h2>
             <div class="text-xs text-slate-400">Analyzers: SEM/Micro‑CT · UTM</div>
           </div>
-          <canvas id="chart-correlation" height="120"></canvas>
+          <canvas id="chart-correlation" height="90"></canvas>
         </div>
       </div>
 
@@ -146,7 +146,7 @@
       <div class="card glass rounded-2xl p-6">
         <h2 class="text-lg font-semibold mb-4">FTIR Fingerprints</h2>
         <div class="text-xs text-slate-400 mb-2">Analyzer: FTIR</div>
-        <canvas id="chart-ftir" height="100"></canvas>
+        <canvas id="chart-ftir" height="80"></canvas>
       </div>
     </section>
 
@@ -370,7 +370,20 @@
     }
 
     // --- Charts ---
-    function makeChart(id, type, data, opts={}){ const ctx = $(id); if(!ctx) return; return new Chart(ctx, {type, data, options:Object.assign({responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:'#cbd5e1'}}}, scales:{x:{ticks:{color:'#cbd5e1'}}, y:{ticks:{color:'#cbd5e1'}}}}, opts)}); }
+function makeChart(id, type, data, opts={}){ 
+  const ctx = $(id); if(!ctx) return; 
+  return new Chart(ctx, {
+    type,
+    data,
+    options: Object.assign({
+      responsive: true,
+      maintainAspectRatio: true,     // ← changed to true
+      aspectRatio: 2.2,              // ← add: wider than tall (tweak 1.8–2.6 to taste)
+      plugins:{ legend:{ labels:{ color:'#cbd5e1' } } },
+      scales:{ x:{ ticks:{ color:'#cbd5e1' } }, y:{ ticks:{ color:'#cbd5e1' } } }
+    }, opts)
+  });
+}
 
     function initCharts(){
       // Sparklines
