@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PLGA Analyzer Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root{ --brand:#5b7cfa; --ink:#0f172a; --muted:#64748b; }
+    html,body{height:100%; background:#0b1220;}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif; color:#e5e7eb}
+    .glass{background:linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03)); backdrop-filter: blur(10px); border:1px solid rgba(255,255,255,0.08)}
+    .grad{background:radial-gradient(1000px 600px at 10% -10%, rgba(91,124,250,.35), rgba(91,124,250,0) 60%), radial-gradient(800px 500px at 110% 0%, rgba(16,185,129,.28), rgba(16,185,129,0) 55%)}
+    .chip{border:1px solid rgba(255,255,255,.08)}
+    .card{border:1px solid rgba(255,255,255,.08)}
+    .scroll-snap{scroll-snap-type:x mandatory}
+    .snap{scroll-snap-align:start}
+    .btn{transition:transform .08s ease;}
+    .btn:active{transform:translateY(1px)}
+    /* Hide default file input */
+    input[type=file] { width: 0.1px; height: 0.1px; opacity: 0; overflow: hidden; position: absolute; z-index: -1; }
+  </style>
+</head>
+<body class="grad">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 backdrop-blur border-b border-white/10 bg-[#0b1220]/70">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-2xl bg-white/10 grid place-items-center ring-1 ring-white/15">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8ab4ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10h-8l-2-3-5 8-3-5"/><path d="M21 6v14H3"/></svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight">PLGA Analyzer Dashboard</h1>
+          <p class="text-xs text-slate-400 -mt-0.5">Porous PLGA Microspheres · Lab → Market</p>
+        </div>
+      </div>
+      <nav class="hidden md:flex items-center gap-1 text-sm">
+        <button class="tab btn px-3 py-2 rounded-lg hover:bg-white/10" data-target="#overview">Overview</button>
+        <button class="tab btn px-3 py-2 rounded-lg hover:bg-white/10" data-target="#physchem">Physicochemical</button>
+        <button class="tab btn px-3 py-2 rounded-lg hover:bg-white/10" data-target="#release">Drug Release</button>
+        <button class="tab btn px-3 py-2 rounded-lg hover:bg-white/10" data-target="#biology">Biology</button>
+        <button class="tab btn px-3 py-2 rounded-lg hover:bg-white/10" data-target="#mechanics">Mechanics</button>
+        <button class="tab btn px-3 py-2 rounded-lg hover:bg-white/10" data-target="#invivo">In Vivo</button>
+        <button class="tab btn px-3 py-2 rounded-lg hover:bg-white/10" data-target="#imaging">Imaging</button>
+        <button class="tab btn px-3 py-2 rounded-lg hover:bg-white/10" data-target="#reports">Reports</button>
+      </nav>
+      <div class="flex items-center gap-2">
+        <span class="chip text-xs px-2.5 py-1 rounded-lg text-slate-300 bg-white/5">TRL 4 → 5</span>
+        <button id="theme" title="Toggle theme" class="btn px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20">◐</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+
+    <!-- OVERVIEW -->
+    <section id="overview" class="space-y-6">
+      <div class="grid md:grid-cols-4 gap-4">
+        <div class="card glass rounded-2xl p-5">
+          <p class="text-xs text-slate-400">Active Batches</p>
+          <p class="text-3xl font-extrabold mt-1" id="kpi-batches">12</p>
+          <div class="mt-3 text-xs text-slate-400">Latest: <span id="latest-batch">PLGA-2409-07</span></div>
+        </div>
+        <div class="card glass rounded-2xl p-5">
+          <p class="text-xs text-slate-400">Mean Size (D<sub>50</sub>)</p>
+          <p class="text-3xl font-extrabold mt-1"><span id="kpi-size">48.2</span> µm</p>
+          <div class="mt-3"><canvas id="spark-size" height="36"></canvas></div>
+        </div>
+        <div class="card glass rounded-2xl p-5">
+          <p class="text-xs text-slate-400">EE (Encapsulation)</p>
+          <p class="text-3xl font-extrabold mt-1"><span id="kpi-ee">76.4</span>%</p>
+          <div class="mt-3"><canvas id="spark-ee" height="36"></canvas></div>
+        </div>
+        <div class="card glass rounded-2xl p-5">
+          <p class="text-xs text-slate-400">Compressive Strength</p>
+          <p class="text-3xl font-extrabold mt-1"><span id="kpi-strength">3.2</span> MPa</p>
+          <div class="mt-3"><canvas id="spark-strength" height="36"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 card glass rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold">Batch Release Profiles</h2>
+            <div class="text-xs text-slate-400">Analyzers: UV–Vis / HPLC</div>
+          </div>
+          <canvas id="chart-release" height="120"></canvas>
+        </div>
+        <div class="card glass rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold">Porosity vs Strength</h2>
+            <div class="text-xs text-slate-400">Analyzers: SEM/Micro‑CT · UTM</div>
+          </div>
+          <canvas id="chart-correlation" height="120"></canvas>
+        </div>
+      </div>
+
+      <div class="card glass rounded-2xl p-6">
+        <div class="flex flex-wrap items-center gap-3 justify-between">
+          <h2 class="text-lg font-semibold">Quick Actions</h2>
+          <div class="flex gap-2">
+            <label for="file-upload" class="btn cursor-pointer px-3 py-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200">Upload data (CSV/JSON)</label>
+            <input id="file-upload" type="file" accept=".csv,.json" />
+            <button id="add-batch" class="btn px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20">Add dummy batch</button>
+            <button id="export-json" class="btn px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20">Export dataset</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto mt-4">
+          <table class="w-full text-sm">
+            <thead class="text-slate-300">
+              <tr class="border-b border-white/10">
+                <th class="text-left py-2 pr-4">Batch ID</th>
+                <th class="text-left py-2 pr-4">Analyzer</th>
+                <th class="text-left py-2 pr-4">Key Metrics</th>
+                <th class="text-left py-2 pr-4">Owner</th>
+                <th class="text-left py-2">Date</th>
+              </tr>
+            </thead>
+            <tbody id="batch-table" class="text-slate-300"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PHYSICOCHEM -->
+    <section id="physchem" class="hidden space-y-6">
+      <div class="grid lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 card glass rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold">Particle Size Distribution</h2>
+            <div class="text-xs text-slate-400">Analyzer: DLS/Zetasizer</div>
+          </div>
+          <canvas id="chart-psd" height="120"></canvas>
+        </div>
+        <div class="card glass rounded-2xl p-6">
+          <h2 class="text-lg font-semibold mb-4">Thermal Profile</h2>
+          <div class="text-xs text-slate-400 mb-2">Analyzers: DSC / TGA</div>
+          <canvas id="chart-thermal" height="120"></canvas>
+        </div>
+      </div>
+      <div class="card glass rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4">FTIR Fingerprints</h2>
+        <div class="text-xs text-slate-400 mb-2">Analyzer: FTIR</div>
+        <canvas id="chart-ftir" height="100"></canvas>
+      </div>
+    </section>
+
+    <!-- DRUG RELEASE -->
+    <section id="release" class="hidden space-y-6">
+      <div class="grid lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 card glass rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold">Kinetics Model Fit</h2>
+            <div class="text-xs text-slate-400">Analyzers: UV–Vis / HPLC</div>
+          </div>
+          <canvas id="chart-kinetics" height="120"></canvas>
+        </div>
+        <div class="card glass rounded-2xl p-6">
+          <h2 class="text-lg font-semibold mb-3">Batch Comparison</h2>
+          <p class="text-sm text-slate-300 mb-4">Compare % release at 24h / 72h / 168h across batches.</p>
+          <canvas id="chart-batch-compare" height="120"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- BIOLOGY -->
+    <section id="biology" class="hidden space-y-6">
+      <div class="grid lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 card glass rounded-2xl p-6">
+          <h2 class="text-lg font-semibold mb-4">Cell Viability (MTT/Alamar)</h2>
+          <div class="text-xs text-slate-400 mb-2">Analyzers: Plate Reader / Flow Cytometer</div>
+          <canvas id="chart-viability" height="120"></canvas>
+        </div>
+        <div class="card glass rounded-2xl p-6">
+          <h2 class="text-lg font-semibold mb-3">Osteogenic Markers</h2>
+          <p class="text-sm text-slate-300 mb-4">e.g., ALP, OCN (ELISA)</p>
+          <canvas id="chart-markers" height="120"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- MECHANICS -->
+    <section id="mechanics" class="hidden space-y-6">
+      <div class="grid lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 card glass rounded-2xl p-6">
+          <h2 class="text-lg font-semibold mb-4">Stress–Strain Curves</h2>
+          <div class="text-xs text-slate-400 mb-2">Analyzer: UTM</div>
+          <canvas id="chart-stress" height="120"></canvas>
+        </div>
+        <div class="card glass rounded-2xl p-6">
+          <h2 class="text-lg font-semibold mb-3">Porosity ↔ Strength</h2>
+          <canvas id="chart-strength-porosity" height="120"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- IN VIVO -->
+    <section id="invivo" class="hidden space-y-6">
+      <div class="card glass rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4">Bone Regeneration Timeline</h2>
+        <div class="text-xs text-slate-400 mb-2">Analyzers: Micro‑CT / X‑ray</div>
+        <canvas id="chart-invivo" height="120"></canvas>
+      </div>
+      <div class="card glass rounded-2xl p-6">
+        <h3 class="text-lg font-semibold mb-2">Study Arms</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="text-slate-300">
+              <tr class="border-b border-white/10">
+                <th class="text-left py-2 pr-4">Group</th>
+                <th class="text-left py-2 pr-4">n</th>
+                <th class="text-left py-2 pr-4">Dose</th>
+                <th class="text-left py-2 pr-4">Endpoint</th>
+                <th class="text-left py-2">Notes</th>
+              </tr>
+            </thead>
+            <tbody class="text-slate-300" id="invivo-table"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- IMAGING -->
+    <section id="imaging" class="hidden space-y-6">
+      <div class="card glass rounded-2xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-semibold">SEM / Confocal Gallery</h2>
+          <div class="text-xs text-slate-400">Analyzers: SEM / CLSM</div>
+        </div>
+        <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4" id="gallery"></div>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section id="reports" class="hidden space-y-6">
+      <div class="card glass rounded-2xl p-6">
+        <h2 class="text-lg font-semibold mb-4">Report Builder</h2>
+        <div class="grid md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm mb-1">Title</label>
+            <input id="rep-title" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2" placeholder="e.g., PLGA-2409 Release & Biocompatibility" />
+          </div>
+          <div>
+            <label class="block text-sm mb-1">Author</label>
+            <input id="rep-author" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2" placeholder="Your name" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-sm mb-1">Summary</label>
+            <textarea id="rep-summary" rows="5" class="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2" placeholder="Key findings…"></textarea>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 mt-4">
+          <button id="download-report" class="btn px-4 py-2 rounded-xl bg-indigo-500/80 hover:bg-indigo-500 text-white font-medium">Download JSON</button>
+          <span class="text-xs text-slate-400">(You can convert to PDF later.)</span>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-white/10 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-xs text-slate-400">
+      © <span id="year"></span> PLGA Lab · Analyzer-first data platform · Built for translational research
+    </div>
+  </footer>
+
+  <script>
+    // --- Simple state & utilities ---
+    const $ = (sel, root=document) => root.querySelector(sel);
+    const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+    const fmt = n => Number(n).toLocaleString(undefined,{maximumFractionDigits:2});
+
+    // --- Tabs ---
+    function showTab(id){
+      $$('#overview, #physchem, #release, #biology, #mechanics, #invivo, #imaging, #reports').forEach(s=>s.classList.add('hidden'));
+      $(id).classList.remove('hidden');
+      $$('.tab').forEach(b=>b.classList.remove('bg-white/10'));
+      const btn = $(`.tab[data-target="${id}"]`); if(btn) btn.classList.add('bg-white/10');
+    }
+    $$('.tab').forEach(b=> b.addEventListener('click', ()=> showTab(b.dataset.target)) );
+    showTab('#overview');
+
+    // --- Theme toggle (light/ dark background) ---
+    $('#theme').addEventListener('click', ()=>{
+      const isDark = document.body.style.backgroundColor === '' || document.body.classList.contains('grad');
+      document.body.classList.toggle('grad');
+      document.body.style.backgroundColor = isDark ? '#f8fafc' : '#0b1220';
+      document.body.style.color = isDark ? '#0f172a' : '#e5e7eb';
+    });
+
+    // --- Demo dataset (you can replace with real loads) ---
+    let DATA = {
+      batches: [
+        {id:'PLGA-2409-01', analyzer:'DLS', metrics:'D50 45µm, ζ −18mV', owner:'Aliana', date:'2025-09-10'},
+        {id:'PLGA-2409-02', analyzer:'SEM', metrics:'Porosity 62%', owner:'Zurix', date:'2025-09-11'},
+        {id:'PLGA-2409-03', analyzer:'UV–Vis', metrics:'EE 74%', owner:'Naufal', date:'2025-09-12'},
+        {id:'PLGA-2409-04', analyzer:'HPLC', metrics:'Purity 98.6%', owner:'Farah', date:'2025-09-14'},
+        {id:'PLGA-2409-05', analyzer:'UTM', metrics:'σc 3.1 MPa', owner:'Yus', date:'2025-09-17'},
+        {id:'PLGA-2409-06', analyzer:'Micro‑CT', metrics:'BV/TV 32%', owner:'Hakim', date:'2025-09-18'}
+      ],
+      release: {
+        t:[0,4,8,24,48,72,168],
+        A:[0,12,22,38,51,62,80],
+        B:[0,10,19,34,47,58,77],
+        C:[0,15,26,40,54,66,84]
+      },
+      psd: { size:[1,2,5,10,20,50,100], pdf:[0,2,8,18,26,22,4] },
+      thermal: { T:[20,40,60,80,100,120,140], DSC:[0,1,2,4,3,2,1], TGA:[100,98,95,91,86,80,72] },
+      ftir: { w:[400,800,1000,1250,1500,1750,3000,3500], abs:[0.02,0.22,0.35,0.18,0.25,0.32,0.12,0.08] },
+      viability: { t:[1,3,5,7], control:[100,102,101,98], plga:[100,108,118,130] },
+      markers: { names:['ALP','OCN','COL‑I'], ctrl:[1.0,1.0,1.0], plga:[1.3,1.6,1.2] },
+      stress: { strain:[0,1,2,3,4,5], A:[0,0.4,0.8,1.4,2.0,2.6], B:[0,0.3,0.6,1.1,1.6,2.1] },
+      strengthPorosity: { por:[40,45,50,55,60,65], s:[4.1,3.8,3.4,3.1,2.7,2.3] },
+      invivo: { week:[0,2,4,6,8,10,12], bv:[0,5,12,22,33,42,51] },
+      invivoArms: [
+        {g:'Sham', n:6, dose:'–', end:'12 weeks', notes:'Surgical control'},
+        {g:'PLGA', n:8, dose:'50 mg', end:'12 weeks', notes:'Blank microspheres'},
+        {g:'PLGA+BMP‑2', n:8, dose:'BMP‑2 2 µg', end:'12 weeks', notes:'Osteoinductive'}
+      ],
+      gallery: [
+        'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?q=80&w=800&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1559757175-08bda2364e9f?q=80&w=800&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1581094794329-c8112a89af12?q=80&w=800&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1584438784894-089d6a62b8fa?q=80&w=800&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?q=80&w=800&auto=format&fit=crop',
+        'https://images.unsplash.com/photo-1583947215259-38e31be8756f?q=80&w=800&auto=format&fit=crop'
+      ]
+    };
+
+    // --- Populate table ---
+    function renderBatches(){
+      const tbody = $('#batch-table');
+      tbody.innerHTML = DATA.batches.map(b=>`
+        <tr class="border-b border-white/5">
+          <td class="py-2 pr-4 font-medium">${b.id}</td>
+          <td class="py-2 pr-4">${b.analyzer}</td>
+          <td class="py-2 pr-4">${b.metrics}</td>
+          <td class="py-2 pr-4">${b.owner}</td>
+          <td class="py-2">${b.date}</td>
+        </tr>`).join('');
+      $('#kpi-batches').textContent = DATA.batches.length;
+      $('#latest-batch').textContent = DATA.batches[DATA.batches.length-1]?.id || '—';
+    }
+
+    // --- Gallery ---
+    function renderGallery(){
+      const g = $('#gallery');
+      g.innerHTML = DATA.gallery.map(src=>`
+        <figure class="overflow-hidden rounded-xl border border-white/10">
+          <img src="${src}" alt="Microscopy" class="w-full h-40 object-cover hover:scale-105 transition-transform"/>
+        </figure>`).join('');
+    }
+
+    // --- In vivo table ---
+    function renderInvivo(){
+      const tbody = $('#invivo-table');
+      tbody.innerHTML = DATA.invivoArms.map(x=>`
+        <tr class="border-b border-white/5">
+          <td class="py-2 pr-4 font-medium">${x.g}</td>
+          <td class="py-2 pr-4">${x.n}</td>
+          <td class="py-2 pr-4">${x.dose}</td>
+          <td class="py-2 pr-4">${x.end}</td>
+          <td class="py-2">${x.notes}</td>
+        </tr>`).join('');
+    }
+
+    // --- Charts ---
+    function makeChart(id, type, data, opts={}){ const ctx = $(id); if(!ctx) return; return new Chart(ctx, {type, data, options:Object.assign({responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{color:'#cbd5e1'}}}, scales:{x:{ticks:{color:'#cbd5e1'}}, y:{ticks:{color:'#cbd5e1'}}}}, opts)}); }
+
+    function initCharts(){
+      // Sparklines
+      makeChart('#spark-size','line',{labels:[...Array(12).keys()].map(i=>i+1), datasets:[{data:[42,44,47,45,49,51,48,47,49,50,48,49], borderWidth:2, fill:false}]},{plugins:{legend:{display:false}}, scales:{x:{display:false},y:{display:false}}});
+      makeChart('#spark-ee','line',{labels:[...Array(12).keys()].map(i=>i+1), datasets:[{data:[70,71,72,73,74,75,76,75,77,76,76,76], borderWidth:2, fill:false}]},{plugins:{legend:{display:false}}, scales:{x:{display:false},y:{display:false}}});
+      makeChart('#spark-strength','line',{labels:[...Array(12).keys()].map(i=>i+1), datasets:[{data:[2.7,2.8,2.9,3.0,2.9,3.1,3.0,3.2,3.1,3.2,3.2,3.2], borderWidth:2, fill:false}]},{plugins:{legend:{display:false}}, scales:{x:{display:false},y:{display:false}}});
+
+      // Overview charts
+      makeChart('#chart-release','line',{
+        labels: DATA.release.t,
+        datasets:[
+          {label:'Batch A', data:DATA.release.A, borderWidth:2, tension:.28},
+          {label:'Batch B', data:DATA.release.B, borderWidth:2, tension:.28},
+          {label:'Batch C', data:DATA.release.C, borderWidth:2, tension:.28}
+        ]
+      });
+
+      makeChart('#chart-correlation','scatter',{
+        datasets:[{label:'Batches', data:[{x:40,y:4.1},{x:45,y:3.8},{x:50,y:3.4},{x:55,y:3.1},{x:60,y:2.7},{x:65,y:2.3}], borderWidth:2}]
+      }, {scales:{x:{title:{display:true,text:'Porosity (%)', color:'#cbd5e1'}}, y:{title:{display:true,text:'Strength (MPa)', color:'#cbd5e1'}}}});
+
+      // Physchem
+      makeChart('#chart-psd','line',{labels:DATA.psd.size, datasets:[{label:'PDF', data:DATA.psd.pdf, borderWidth:2, tension:.25}]},{scales:{x:{title:{display:true,text:'Size (µm)', color:'#cbd5e1'}}, y:{title:{display:true,text:'Probability', color:'#cbd5e1'}}}});
+      makeChart('#chart-thermal','line',{labels:DATA.thermal.T, datasets:[{label:'DSC', data:DATA.thermal.DSC, borderWidth:2},{label:'TGA (%)', data:DATA.thermal.TGA, borderWidth:2}]},{scales:{x:{title:{display:true,text:'Temp (°C)', color:'#cbd5e1'}}, y:{title:{display:true,text:'Signal', color:'#cbd5e1'}}}});
+      makeChart('#chart-ftir','line',{labels:DATA.ftir.w, datasets:[{label:'Absorbance', data:DATA.ftir.abs, borderWidth:2, tension:.2}]},{scales:{x:{title:{display:true,text:'Wavenumber (cm⁻¹)', color:'#cbd5e1'}}, y:{title:{display:true,text:'Abs.', color:'#cbd5e1'}}}});
+
+      // Release
+      makeChart('#chart-kinetics','line',{labels:DATA.release.t, datasets:[{label:'Observed', data:DATA.release.B, borderWidth:2}, {label:'Model (Korsmeyer–Peppas)', data:DATA.release.B.map((v,i)=> 80*(1-Math.exp(-0.03*DATA.release.t[i]))), borderDash:[6,4], borderWidth:2}]});
+      makeChart('#chart-batch-compare','bar',{labels:['24h','72h','168h'], datasets:[{label:'A', data:[38,62,80]}, {label:'B', data:[34,58,77]}, {label:'C', data:[40,66,84]}]});
+
+      // Biology
+      makeChart('#chart-viability','line',{labels:DATA.viability.t.map(d=>`Day ${d}`), datasets:[{label:'Control', data:DATA.viability.control, borderWidth:2}, {label:'PLGA', data:DATA.viability.plga, borderWidth:2}]});
+      makeChart('#chart-markers','bar',{labels:DATA.markers.names, datasets:[{label:'Control', data:DATA.markers.ctrl},{label:'PLGA', data:DATA.markers.plga}]});
+
+      // Mechanics
+      makeChart('#chart-stress','line',{labels:DATA.stress.strain.map(s=>s+"%"), datasets:[{label:'Batch A', data:DATA.stress.A, borderWidth:2}, {label:'Batch B', data:DATA.stress.B, borderWidth:2}]},{scales:{x:{title:{display:true,text:'Strain (%)', color:'#cbd5e1'}}, y:{title:{display:true,text:'Stress (MPa)', color:'#cbd5e1'}}}});
+      makeChart('#chart-strength-porosity','scatter',{datasets:[{label:'Porosity–Strength', data:DATA.strengthPorosity.por.map((p,i)=>({x:p,y:DATA.strengthPorosity.s[i]})), borderWidth:2}]}, {scales:{x:{title:{display:true,text:'Porosity (%)', color:'#cbd5e1'}}, y:{title:{display:true,text:'Strength (MPa)', color:'#cbd5e1'}}}});
+
+      // In vivo
+      makeChart('#chart-invivo','line',{labels:DATA.invivo.week.map(w=>`W${w}`), datasets:[{label:'BV/TV (%)', data:DATA.invivo.bv, borderWidth:2}]});
+    }
+
+    // --- File import/export ---
+    $('#file-upload').addEventListener('change', async (e)=>{
+      const f = e.target.files[0]; if(!f) return;
+      const text = await f.text();
+      try{
+        if(f.name.endsWith('.json')){
+          const json = JSON.parse(text); Object.assign(DATA, json);
+        } else if(f.name.endsWith('.csv')){
+          // naive CSV → batches
+          const rows = text.trim().split(/\r?\n/).slice(1).map(r=>r.split(','));
+          DATA.batches = rows.map(r=>({id:r[0], analyzer:r[1], metrics:r[2], owner:r[3], date:r[4]}));
+        }
+        renderBatches(); renderGallery(); renderInvivo(); initCharts();
+        alert('Data loaded.');
+      }catch(err){ alert('Failed to parse file: '+err.message); }
+    });
+
+    $('#add-batch').addEventListener('click', ()=>{
+      const n = DATA.batches.length+1;
+      const today = new Date().toISOString().slice(0,10);
+      DATA.batches.push({id:`PLGA-2409-${String(n).padStart(2,'0')}`, analyzer:'SEM', metrics:`Porosity ${40+Math.floor(Math.random()*30)}%`, owner:'Auto', date:today});
+      renderBatches();
+    });
+
+    $('#export-json').addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(DATA,null,2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download='plga-dataset.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    $('#download-report').addEventListener('click', ()=>{
+      const report = { title:$('#rep-title').value||'Untitled Report', author:$('#rep-author').value||'—', summary:$('#rep-summary').value||'', createdAt:new Date().toISOString(), kpi:{batches:DATA.batches.length, size:$('#kpi-size').textContent, ee:$('#kpi-ee').textContent, strength:$('#kpi-strength').textContent}, notes:'Auto‑generated from PLGA Analyzer Dashboard'};
+      const blob = new Blob([JSON.stringify(report,null,2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href=url; a.download='plga-report.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    // --- Init ---
+    renderBatches(); renderGallery(); renderInvivo(); initCharts();
+    $('#year').textContent = new Date().getFullYear();
+  </script>
+</body>
+</html>
